@@ -32,6 +32,19 @@ const excludeSignals = [
   "authorized to work in the us",
 ];
 
+const jobSignals = [
+  "job",
+  "jobs",
+  "career",
+  "careers",
+  "hiring",
+  "engineer",
+  "developer",
+  "contract",
+  "full-time",
+  "react native",
+];
+
 const demoResults: RawResult[] = [
   {
     title: "Senior React Native Engineer, Remote APAC",
@@ -62,13 +75,16 @@ export async function GET(request: NextRequest) {
   const serpApiKey = process.env.SERPAPI_KEY;
 
   if (!serpApiKey) {
+    const results = filterResults(demoResults.map(scoreResult));
+
     return NextResponse.json({
       query: providerQuery,
       generatedAt: new Date().toISOString(),
       provider: "demo",
+      removedCount: demoResults.length - results.length,
       warning:
         "Set SERPAPI_KEY in Vercel to enable live Google results. Demo data is shown for now.",
-      results: demoResults.map(scoreResult),
+      results,
     });
   }
 
@@ -94,15 +110,18 @@ export async function GET(request: NextRequest) {
 
   const payload = (await response.json()) as { organic_results?: RawResult[] };
   const rawResults = payload.organic_results ?? [];
+  const scoredResults = rawResults.map(scoreResult);
+  const results = filterResults(scoredResults).sort((a, b) => {
+    const eligibilityScore = Number(b.eligibleForMalaysia) - Number(a.eligibleForMalaysia);
+    return eligibilityScore || b.matchedSignals.length - a.matchedSignals.length;
+  });
 
   return NextResponse.json({
     query: providerQuery,
     generatedAt: new Date().toISOString(),
     provider: "serpapi",
-    results: rawResults.map(scoreResult).sort((a, b) => {
-      const eligibilityScore = Number(b.eligibleForMalaysia) - Number(a.eligibleForMalaysia);
-      return eligibilityScore || b.matchedSignals.length - a.matchedSignals.length;
-    }),
+    removedCount: rawResults.length - results.length,
+    results,
   });
 }
 
@@ -110,6 +129,7 @@ function scoreResult(result: RawResult) {
   const haystack = `${result.title ?? ""} ${result.snippet ?? ""}`.toLowerCase();
   const matchedSignals = includeSignals.filter((signal) => haystack.includes(signal));
   const excludedSignals = excludeSignals.filter((signal) => haystack.includes(signal));
+  const matchedJobSignals = jobSignals.filter((signal) => haystack.includes(signal));
 
   return {
     title: result.title ?? "Untitled result",
@@ -118,6 +138,16 @@ function scoreResult(result: RawResult) {
     snippet: result.snippet ?? "No snippet available.",
     matchedSignals,
     excludedSignals,
+    matchedJobSignals,
     eligibleForMalaysia: matchedSignals.length > 0 && excludedSignals.length === 0,
   };
+}
+
+function filterResults(results: ReturnType<typeof scoreResult>[]) {
+  return results.filter(
+    (result) =>
+      result.eligibleForMalaysia &&
+      result.matchedJobSignals.length > 0 &&
+      result.link !== "#",
+  );
 }
