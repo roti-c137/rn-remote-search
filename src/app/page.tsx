@@ -33,8 +33,7 @@ export default function Home() {
     [results],
   );
 
-  async function runSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function runSearch() {
     setIsLoading(true);
     setError("");
 
@@ -52,6 +51,15 @@ export default function Home() {
     } finally {
       setIsLoading(false);
     }
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await runSearch();
+  }
+
+  async function handleSearchClick() {
+    await runSearch();
   }
 
   return (
@@ -73,7 +81,7 @@ export default function Home() {
         </header>
 
         <form
-          onSubmit={runSearch}
+          onSubmit={handleSubmit}
           className="grid gap-3 border-b border-[#d9e2dd] pb-7 md:grid-cols-[1fr_auto]"
         >
           <label className="flex flex-col gap-2">
@@ -86,7 +94,8 @@ export default function Home() {
             />
           </label>
           <button
-            type="submit"
+            type="button"
+            onClick={handleSearchClick}
             disabled={isLoading}
             className="h-12 self-end bg-[#183d31] px-6 text-sm font-semibold text-white transition hover:bg-[#245743] disabled:cursor-not-allowed disabled:bg-[#9aaba4]"
           >
